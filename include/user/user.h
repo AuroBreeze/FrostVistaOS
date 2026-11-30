@@ -109,8 +109,8 @@ struct linux_timeval {
 };
 
 struct linux_timespec {
-	uint64 tv_sec;
-	uint64 tv_nsec;
+	int64 tv_sec;
+	int64 tv_nsec;
 };
 
 struct linux_tms {

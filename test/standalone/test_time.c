@@ -20,7 +20,8 @@ static void test_clock_units(void)
 	TEST_ASSERT(clock_gettime(0, &ts) == 0, TEST_NAME,
 		    "clock_gettime should succeed");
 	uint64 after = now_us();
-	TEST_ASSERT(ts.tv_nsec < 1000000000 && ts.tv_nsec % 1000 == 0,
+	TEST_ASSERT(ts.tv_nsec >= 0 && ts.tv_nsec < 1000000000 &&
+			ts.tv_nsec % 1000 == 0,
 		    TEST_NAME, "timespec should have microsecond resolution");
 	uint64 clock_us = ts.tv_sec * 1000000 + ts.tv_nsec / 1000;
 	TEST_ASSERT(before <= clock_us && clock_us <= after, TEST_NAME,
@@ -59,8 +60,11 @@ static void test_sleep(void)
 	req.tv_nsec = 1000000000;
 	TEST_ASSERT(nanosleep(&req) == -EINVAL, TEST_NAME,
 		    "nanosleep should reject invalid nanoseconds");
+	req.tv_nsec = -1;
+	TEST_ASSERT(nanosleep(&req) == -EINVAL, TEST_NAME,
+		    "nanosleep should reject negative nanoseconds");
 	req.tv_nsec = 0;
-	req.tv_sec = ~0ULL;
+	req.tv_sec = -1;
 	TEST_ASSERT(nanosleep(&req) == -EINVAL, TEST_NAME,
 		    "nanosleep should reject negative seconds");
 }

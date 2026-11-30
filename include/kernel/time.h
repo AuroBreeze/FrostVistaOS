@@ -9,9 +9,14 @@ struct timeval {
 };
 
 struct timespec {
-	uint64 tv_sec;
-	uint64 tv_nsec;
+	int64 tv_sec;
+	int64 tv_nsec;
 };
+
+static inline int timespec_valid_duration(const struct timespec *ts)
+{
+	return ts->tv_sec >= 0 && ts->tv_nsec >= 0 && ts->tv_nsec < 1000000000;
+}
 
 struct tms {
 	uint64 tms_utime;
