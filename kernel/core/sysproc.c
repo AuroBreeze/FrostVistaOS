@@ -12,6 +12,7 @@
 #include "kernel/string.h"
 #include "kernel/log.h"
 #include "kernel/syscall.h"
+#include "kernel/sysfile.h"
 #include "kernel/errno.h"
 #include "kernel/time.h"
 
@@ -242,6 +243,7 @@ static char timer_chan = 0;
 void timer_subsystem_init(void)
 {
 	initlock(&timer_lock, "timer");
+	poll_init();
 }
 
 void timerintr(void)
@@ -249,6 +251,7 @@ void timerintr(void)
 	acquire(&timer_lock);
 	wakeup(&timer_chan);
 	release(&timer_lock);
+	poll_timer_tick();
 }
 
 uint64 sys_nanosleep()

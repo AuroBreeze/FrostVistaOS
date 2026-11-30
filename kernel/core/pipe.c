@@ -8,6 +8,7 @@
 #include "kernel/fs.h"
 #include "kernel/log.h"
 #include "kernel/errno.h"
+#include "kernel/sysfile.h"
 
 /**
  * pipe_alloc - allocate a new pipe and bind a read/write file pair to it
@@ -87,6 +88,7 @@ void pipe_close(struct pipe *pi, int writable)
 		pi->readable = 0;
 		wakeup(&pi->nwrite);
 	}
+	poll_notify();
 	if (pi->readable == 0 && pi->writable == 0) {
 		release(&pi->lock);
 		kmfree(pi);
@@ -135,6 +137,8 @@ int pipe_read(struct pipe *pi, uint8 *buffer, uint32 size)
 	}
 
 	wakeup(&pi->nwrite);
+	if (i > 0)
+		poll_notify();
 	release(&pi->lock);
 	return i;
 }
@@ -168,6 +172,7 @@ int pipe_write(struct pipe *pi, uint8 *buffer, uint32 size)
 		if (pi->nwrite - pi->nread >= PIPE_BUF_SIZE) {
 			// wait until there is space to write
 			wakeup(&pi->nread);
+			poll_notify();
 			sleep(&pi->nwrite, &pi->lock);
 		} else {
 			if (copyin(p->pagetable, &ch, (uint64) buffer + i, 1) <
@@ -183,6 +188,8 @@ int pipe_write(struct pipe *pi, uint8 *buffer, uint32 size)
 	}
 
 	wakeup(&pi->nread);
+	if (i > 0)
+		poll_notify();
 	release(&pi->lock);
 	return i;
 }

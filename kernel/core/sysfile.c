@@ -1,4 +1,5 @@
 #include "kernel/stat.h"
+#include "kernel/arch/timer.h"
 #define LOG_MODULE "SYSF"
 
 #include "kernel/mm/kmalloc.h"
@@ -18,6 +19,7 @@
 #include "kernel/errno.h"
 #include "kernel/arch/mm.h"
 #include "kernel/file.h"
+#include "kernel/time.h"
 
 extern struct spinlock ftable_lock;
 extern struct file ftable[KERNEL_MAX_FILES];
@@ -932,6 +934,175 @@ uint64 sys_ioctl()
 {
 	LOG_ERROR("sys_ioctl: not implemented");
 	return -ENOSYS;
+}
+
+static struct spinlock poll_lock;
+static char poll_chan;
+static uint64 poll_seq;
+
+void poll_init(void)
+{
+	initlock(&poll_lock, "poll");
+}
+
+void poll_notify(void)
+{
+	acquire(&poll_lock);
+	poll_seq++;
+	wakeup(&poll_chan);
+	release(&poll_lock);
+}
+
+void poll_timer_tick(void)
+{
+	acquire(&poll_lock);
+	wakeup(&poll_chan);
+	release(&poll_lock);
+}
+
+// Caller holds p->lock, which also serializes the transition to sleep.
+void poll_interrupt(struct Process *p)
+{
+	if (p->state == SLEEPING && p->chan == &poll_chan && signal_pending(p))
+		p->state = RUNNABLE;
+}
+
+static short poll_fd_events(struct Process *p, const struct pollfd *fd)
+{
+	if (fd->fd < 0)
+		return 0;
+	if (fd->fd >= PROCESS_MAX_OPEN_FILES || !p->ofile[fd->fd])
+		return POLLNVAL;
+
+	struct file *file = p->ofile[fd->fd];
+	if (file->type != FILE_PIPE)
+		return fd->events & (POLLIN | POLLOUT);
+
+	struct pipe *pi = file->pipe;
+	short events = 0;
+	acquire(&pi->lock);
+	if (file->readable) {
+		if (pi->nread != pi->nwrite)
+			events |= POLLIN;
+		if (!pi->writable)
+			events |= POLLHUP;
+	}
+	if (file->writable) {
+		if (pi->nwrite - pi->nread < PIPE_BUF_SIZE)
+			events |= POLLOUT;
+		if (!pi->readable)
+			events |= POLLERR;
+	}
+	release(&pi->lock);
+
+	return events & (fd->events | POLLERR | POLLHUP);
+}
+
+uint64 sys_ppoll()
+{
+	uint64 addr_pollfd;
+	uint64 addr_timespec;
+	uint64 sigmask;
+	int nfds;
+
+	argaddr(ARG0, &addr_pollfd);
+	argint(ARG1, &nfds);
+	argaddr(ARG2, &addr_timespec);
+	argaddr(ARG3, &sigmask);
+
+	if (nfds < 0 || nfds > PROCESS_MAX_OPEN_FILES)
+		return -EINVAL;
+	if (nfds && !addr_pollfd)
+		return -EFAULT;
+	if (sigmask)
+		return -ENOSYS;
+
+	struct Process *p = get_proc();
+	pagetable_t pagetable = p->pagetable;
+	uint64 deadline = 0;
+	if (addr_timespec) {
+		struct timespec timeout;
+		if (copyin(pagetable, (char *) &timeout, addr_timespec,
+			   sizeof(timeout)) < 0)
+			return -EFAULT;
+		if (!timespec_valid_duration(&timeout))
+			return -EINVAL;
+
+		// Round up so positive sub-microsecond waits stay positive.
+		uint64 fraction_us = (timeout.tv_nsec + 999) / 1000;
+		uint64 seconds = (uint64) timeout.tv_sec;
+		uint64 now = arch_read_time_us();
+		uint64 remaining = ~0ULL - now;
+		deadline = ~0ULL;
+		if (fraction_us <= remaining &&
+		    seconds <= (remaining - fraction_us) / 1000000ULL)
+			deadline = now + (seconds * 1000000ULL) + fraction_us;
+	}
+
+	struct pollfd *fds = 0;
+	if (nfds) {
+		int bytes = nfds * sizeof(*fds);
+		fds = kmalloc(bytes);
+		if (!fds)
+			return -ENOMEM;
+		if (copyin(pagetable, (char *) fds, addr_pollfd, bytes) < 0) {
+			kmfree(fds);
+			return -EFAULT;
+		}
+	}
+
+	int ready;
+	for (;;) {
+		acquire(&poll_lock);
+		uint64 seq = poll_seq;
+		release(&poll_lock);
+
+		// Pipe notifications take pipe->lock before poll_lock.
+		ready = 0;
+		for (int i = 0; i < nfds; i++) {
+			fds[i].revents = poll_fd_events(p, &fds[i]);
+			if (fds[i].revents)
+				ready++;
+		}
+		if (ready)
+			break;
+
+		acquire(&poll_lock);
+		if (addr_timespec && arch_read_time_us() >= deadline) {
+			release(&poll_lock);
+			break;
+		}
+		if (seq != poll_seq) {
+			release(&poll_lock);
+			continue;
+		}
+
+		// Keep p->lock from the signal check through sleep registration.
+		acquire(&p->lock);
+		release(&poll_lock);
+		if (signal_pending(p)) {
+			release(&p->lock);
+			ready = -EINTR;
+			break;
+		}
+		sleep(&poll_chan, &p->lock);
+		release(&p->lock);
+	}
+
+	if (ready >= 0) {
+		for (int i = 0; i < nfds; i++) {
+			uint64 addr = addr_pollfd + (i * sizeof(*fds)) +
+				      __builtin_offsetof(struct pollfd, revents);
+			if (copyout(pagetable, (char *) addr,
+				    (uint64) &fds[i].revents,
+				    sizeof(fds[i].revents)) < 0) {
+				ready = -EFAULT;
+				break;
+			}
+		}
+	}
+	kmfree(fds);
+	return ready;
 }
 
 uint64 sys_mount()

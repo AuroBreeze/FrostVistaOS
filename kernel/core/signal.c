@@ -4,6 +4,7 @@
 #include "kernel/defs.h"
 #include "kernel/log.h"
 #include "kernel/signal.h"
+#include "kernel/sysfile.h"
 
 /**
  * signal_reset_on_exec - Reset signal state across exec
@@ -106,6 +107,7 @@ void signal_send(struct Process *p, int sig)
 {
 
 	p->sighand.sig_pending |= SIGMASK(sig);
+	poll_interrupt(p);
 
 	release(&p->lock);
 	if (p->state == SLEEPING)
