@@ -172,13 +172,12 @@ uint64 sys_clock_gettime()
 		return -EFAULT;
 
 	uint64 time = arch_read_time_us();
-	uint64 sec = time / 1000000;
-	uint64 nsec = (time % 1000000) * 1000;
-
-	/* struct timespec { long tv_sec; long tv_nsec; } */
-	uint64 ts[2] = {sec, nsec};
+	struct timespec ts = {
+	    .tv_sec = time / 1000000,
+	    .tv_nsec = (time % 1000000) * 1000,
+	};
 	struct Process *p = get_proc();
-	if (copyout(p->pagetable, (char *) tp_addr, (uint64) ts, sizeof(ts)) <
+	if (copyout(p->pagetable, (char *) tp_addr, (uint64) &ts, sizeof(ts)) <
 	    0) {
 		return -EFAULT;
 	}
@@ -267,14 +266,15 @@ uint64 sys_nanosleep()
 	if (copyin(p->pagetable, (char *) &req, req_addr, sizeof(req)) < 0)
 		return -EFAULT;
 
-	if ((int64) req.tv_sec < 0 || req.tv_nsec >= 1000000000)
+	if (!timespec_valid_duration(&req))
 		return -EINVAL;
 
 	/* Round up so a sub-microsecond request cannot become a zero sleep. */
 	uint64 fraction_us = (req.tv_nsec + 999) / 1000;
-	if (req.tv_sec > (~0ULL - fraction_us) / 1000000ULL)
+	uint64 seconds = (uint64) req.tv_sec;
+	if (seconds > (~0ULL - fraction_us) / 1000000ULL)
 		return -1;
-	uint64 delta = req.tv_sec * 1000000ULL + fraction_us;
+	uint64 delta = (seconds * 1000000ULL) + fraction_us;
 	uint64 now = arch_read_time_us();
 	if (delta > ~0ULL - now)
 		return -1;
