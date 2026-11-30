@@ -45,6 +45,7 @@ COMMON_TESTS = [
     "sys_write",
     "sys_misc",
     "sys_pipe",
+    "ppoll",
     "set_tid_address",
     "signal",
     "fault_signal",
@@ -174,6 +175,7 @@ EXPECTED_DIAGNOSTICS = {
 # same test may exercise different page-fault reporting paths per target.
 ARCH_EXPECTED_DIAGNOSTICS = {
     'riscv': {
+        'ppoll': [r'copyout: pte not valid or lack permissions'],
         'mmap': [
             r'user page fault: tval=0x[0-9a-f]+ stack_bottom: 0x[0-9a-f]+',
         ],
@@ -194,6 +196,7 @@ ARCH_EXPECTED_DIAGNOSTICS = {
         ],
     },
     'loongarch': {
+        'ppoll': [r'copyout: invalid or non-writable user page'],
         'sys_write': [
             r'copyin: invalid or non-readable user page',
         ],
@@ -208,6 +211,10 @@ ARCH_EXPECTED_DIAGNOSTICS = {
 }
 
 EXPECTED_DIAGNOSTIC_COUNTS = {
+    'ppoll': {
+        r'copyout: pte not valid or lack permissions': 1,
+        r'copyout: invalid or non-writable user page': 1,
+    },
     'sys_pipe': {
         r'Access Violation: va 0x0+ is in unmapped space': 3,
         r'pipe2: flags not supported': 1,
