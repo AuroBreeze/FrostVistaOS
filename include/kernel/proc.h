@@ -30,6 +30,16 @@ struct cpu {
 
 enum proc_state { UNUSED, USED, RUNNABLE, RUNNING, SLEEPING, ZOMBIE };
 
+struct rlimit64 {
+	uint64 rlim_cur;
+	uint64 rlim_max;
+};
+
+struct proc_limits {
+	struct rlimit64 nofile;
+	struct rlimit64 stack;
+};
+
 struct Process {
 	enum proc_state state;
 	struct spinlock lock; // Lock to protect the process
@@ -37,6 +47,7 @@ struct Process {
 	int pid;	      // Process ID
 	char name[16];	      // Process name
 	struct file *ofile[PROCESS_MAX_OPEN_FILES]; // Open files
+	struct proc_limits limits;                  // Protected by lock.
 	char cwd[PATH_MAX];			    // Current working directory
 	int exit_code;				    // Exit code
 
