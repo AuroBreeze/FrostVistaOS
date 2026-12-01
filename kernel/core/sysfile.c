@@ -199,7 +199,7 @@ uint64 sys_read()
 		reset -= len;
 		total_read += len;
 
-		if (is_stream) {
+		if (is_stream && len < output) {
 			break;
 		}
 	}
