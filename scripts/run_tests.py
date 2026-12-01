@@ -48,6 +48,7 @@ COMMON_TESTS = [
     "ppoll",
     "set_tid_address",
     "signal",
+    "sigtimedwait",
     "fault_signal",
     "getuid",
     "gettid",
