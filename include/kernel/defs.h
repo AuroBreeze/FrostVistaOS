@@ -83,6 +83,7 @@ void scheduler(void);
 void sched(void);
 void yield(void);
 int alloc_fd(struct Process *p, struct file *f);
+int find_free_fd(struct Process *p, int minfd);
 int fd_alloc();
 int fork();
 int exit(int exit_code);

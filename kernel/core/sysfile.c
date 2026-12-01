@@ -781,7 +781,6 @@ uint64 sys_pipe2()
 
 	if ((fd[0] = alloc_fd(p, read)) < 0 ||
 	    (fd[1] = alloc_fd(p, write)) < 0) {
-		LOG_ERROR("alloc_fd failed");
 		goto fail;
 	}
 
@@ -881,20 +880,20 @@ uint64 sys_newfstatat()
 	int path_ret = argstr(ARG1, path, PATH_MAX);
 	if (path_ret < 0)
 		return path_ret;
+	if (!path[0])
+		return -ENOENT;
 
 	// Minimal read-only implementation. flags such as AT_SYMLINK_NOFOLLOW
 	// are ignored because symlinks are not supported yet.
-	int fd = openat(dirfd, path, O_RDONLY);
-	if (fd < 0)
-		return fd;
-
-	int ret = filestat(fd, st_ptr);
-
-	struct Process *p = get_proc();
-	struct file *f = p->ofile[fd];
-	p->ofile[fd] = 0;
-	if (f != 0)
-		fileclose(f);
+	struct open_path open_path;
+	int ret = resolve_open_path(dirfd, path, &open_path);
+	if (ret < 0)
+		return ret;
+	struct vfs_inode *node = vfs_lookup_at(open_path.start, open_path.path);
+	if (!node)
+		return -ENOENT;
+	ret = inode_stat_to_user(node, st_ptr);
+	vfs_iput(node);
 
 	(void) flags;
 	return ret;
@@ -1181,6 +1180,10 @@ uint64 sys_dup3()
 	}
 
 	acquire(&proc->lock);
+	if (newfd >= proc->limits.nofile.rlim_cur) {
+		release(&proc->lock);
+		return -EBADF;
+	}
 	struct file *oldfile = proc->ofile[oldfd];
 	struct file *newfile = proc->ofile[newfd];
 

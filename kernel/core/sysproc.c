@@ -238,6 +238,58 @@ uint64 sys_setpriority()
 	return 0;
 }
 
+uint64 sys_prlimit64()
+{
+	int pid;
+	int resource;
+	uint64 new_addr;
+	uint64 old_addr;
+	argint(ARG0, &pid);
+	argint(ARG1, &resource);
+	argaddr(ARG2, &new_addr);
+	argaddr(ARG3, &old_addr);
+
+	struct Process *p = get_proc();
+	if (pid != 0 && pid != p->pid)
+		return -EPERM;
+	struct rlimit64 *limit;
+	switch (resource) {
+	case RLIMIT_NOFILE:
+		limit = &p->limits.nofile;
+		break;
+	case RLIMIT_STACK:
+		limit = &p->limits.stack;
+		break;
+	default:
+		return -EINVAL;
+	}
+
+	struct rlimit64 new_limit;
+	if (new_addr) {
+		if (copyin(p->pagetable, (char *) &new_limit, new_addr,
+			   sizeof(new_limit)) < 0)
+			return -EFAULT;
+		if (new_limit.rlim_cur > new_limit.rlim_max)
+			return -EINVAL;
+	}
+
+	acquire(&p->lock);
+	struct rlimit64 old_limit = *limit;
+	if (new_addr) {
+		if (new_limit.rlim_max > old_limit.rlim_max) {
+			release(&p->lock);
+			return -EPERM;
+		}
+		*limit = new_limit;
+	}
+	release(&p->lock);
+
+	if (old_addr && copyout(p->pagetable, (char *) old_addr,
+			       (uint64) &old_limit, sizeof(old_limit)) < 0)
+		return -EFAULT;
+	return 0;
+}
+
 static struct spinlock timer_lock;
 static char timer_chan = 0;
 void timer_subsystem_init(void)

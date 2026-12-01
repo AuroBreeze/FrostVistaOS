@@ -26,8 +26,6 @@
 #define HAVE_EMBEDDED_INIT 0
 #endif
 
-#define EXEC_STACK_PAGES 16
-
 int flags2perm(int flags)
 {
 	int perm = 0;
@@ -242,6 +240,16 @@ int execve_kernel(char *path, char argv[][PATH_MAX], int argc)
 		LOG_WARN("exec: magic number is not ELF_MAGIC");
 		goto bad_unlock_node;
 	}
+
+	// The user stack has a fixed mapping for the lifetime of this image.
+	acquire(&current_proc->lock);
+	uint64 stack_size = PGROUNDDOWN(current_proc->limits.stack.rlim_cur);
+	release(&current_proc->lock);
+	if (stack_size == 0) {
+		error = -E2BIG;
+		goto bad_unlock_node;
+	}
+
 	user_pagetable = uvmcreate();
 	if (user_pagetable == 0) {
 		error = -ENOMEM;
@@ -315,11 +323,9 @@ int execve_kernel(char *path, char argv[][PATH_MAX], int argc)
 	uint64 new_heap_bottom = sz + PGSIZE;
 	new_heap_top = sz + PGSIZE;
 	uint64 user_stack_top = USER_VA_TOP;
-	uint64 user_stack_bottom =
-	    USER_VA_TOP - ((uint64) EXEC_STACK_PAGES * PGSIZE);
+	uint64 user_stack_bottom = user_stack_top - stack_size;
 
-	if (uvmalloc(user_pagetable, user_stack_bottom,
-		     (uint64) EXEC_STACK_PAGES * PGSIZE,
+	if (uvmalloc(user_pagetable, user_stack_bottom, stack_size,
 		     PTE_READ | PTE_WRITE) < 0) {
 		error = -ENOMEM;
 		goto bad;

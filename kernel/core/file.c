@@ -101,6 +101,14 @@ int openat(int dirfd, const char *path, int flags)
 	if (ret < 0)
 		return ret;
 
+	// Check before creating or truncating a file.
+	struct Process *p = get_proc();
+	acquire(&p->lock);
+	int available_fd = find_free_fd(p, 0);
+	release(&p->lock);
+	if (available_fd < 0)
+		return available_fd;
+
 	struct vfs_inode *node = vfs_lookup_at(open_path.start, open_path.path);
 
 	if (node == 0) {
@@ -155,7 +163,7 @@ int openat(int dirfd, const char *path, int flags)
 		f->writable = 1;
 	}
 
-	int fd = alloc_fd(get_proc(), f);
+	int fd = alloc_fd(p, f);
 	if (fd < 0) {
 		fileclose(f);
 		return -EMFILE;
@@ -226,25 +234,14 @@ int dup_from(int fd, int minfd)
 		return -EBADF;
 	}
 
-	int newfd = -1;
-	for (int i = minfd; i < PROCESS_MAX_OPEN_FILES; i++) {
-		if (proc->ofile[i] == 0) {
-			newfd = i;
-			break;
-		}
-	}
-	if (newfd == -1) {
+	if (minfd >= proc->limits.nofile.rlim_cur) {
 		release(&proc->lock);
-		return -EMFILE;
+		return -EINVAL;
 	}
 
-	acquire(&ftable_lock);
-	if (f->ref_count < 1)
-		panic("dup");
-	f->ref_count++;
-	release(&ftable_lock);
-
-	proc->ofile[newfd] = f;
+	int newfd = find_free_fd(proc, minfd);
+	if (newfd >= 0)
+		proc->ofile[newfd] = filedup(f);
 	release(&proc->lock);
 
 	return newfd;
@@ -252,7 +249,9 @@ int dup_from(int fd, int minfd)
 
 int dup(int fd)
 {
-	return dup_from(fd, 0);
+	int ret = dup_from(fd, 0);
+	// A zero soft limit leaves no fd slots for plain dup().
+	return ret == -EINVAL ? -EMFILE : ret;
 }
 
 int filestat(int fd, uint64 user_st_addr)
@@ -262,13 +261,17 @@ int filestat(int fd, uint64 user_st_addr)
 	if (fd < 0 || fd >= PROCESS_MAX_OPEN_FILES || p->ofile[fd] == 0)
 		return -EBADF;
 
-	struct file *f = p->ofile[fd];
+	return inode_stat_to_user(p->ofile[fd]->node, user_st_addr);
+}
+
+int inode_stat_to_user(struct vfs_inode *node, uint64 user_st_addr)
+{
 	// Backends without mode metadata leave st.mode at zero.
 	struct stat st = {0};
 	struct linux_stat lst = {0};
 
-	if (f->node && f->node->ops && f->node->ops->stat) {
-		int ret = f->node->ops->stat(f->node, &st);
+	if (node && node->ops && node->ops->stat) {
+		int ret = node->ops->stat(node, &st);
 		if (ret < 0)
 			return ret == -1 ? -EIO : ret;
 	} else {
@@ -281,7 +284,7 @@ int filestat(int fd, uint64 user_st_addr)
 	lst.st_blocks = (st.size + 511) / 512;
 	lst.st_mode = st.mode;
 
-	if (copyout(p->pagetable, (char *) user_st_addr, (uint64) &lst,
+	if (copyout(get_proc()->pagetable, (char *) user_st_addr, (uint64) &lst,
 		    sizeof(lst)) < 0)
 		return -EFAULT;
 

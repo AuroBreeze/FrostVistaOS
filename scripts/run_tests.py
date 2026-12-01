@@ -49,6 +49,7 @@ COMMON_TESTS = [
     "set_tid_address",
     "signal",
     "sigtimedwait",
+    "prlimit64",
     "fault_signal",
     "getuid",
     "gettid",

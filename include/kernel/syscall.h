@@ -49,6 +49,7 @@
 #define SYS_dup3 24
 #define SYS_execve 221
 #define SYS_wait4 260
+#define SYS_prlimit64 261
 #define SYS_getppid 173
 #define SYS_gettimeofday 169
 #define SYS_clock_gettime 113
@@ -122,6 +123,7 @@ extern uint64 sys_mount();
 extern uint64 sys_umount2();
 extern uint64 sys_dup3();
 extern uint64 sys_setpriority();
+extern uint64 sys_prlimit64();
 extern uint64 sys_fcntl();
 extern uint64 sys_ioctl();
 extern uint64 sys_kill();
@@ -182,6 +184,7 @@ static uint64 (*syscalls[])() = {
     [SYS_umount2] = sys_umount2,
     [SYS_dup3] = sys_dup3,
     [SYS_setpriority] = sys_setpriority,
+    [SYS_prlimit64] = sys_prlimit64,
     [SYS_fcntl] = sys_fcntl,
     [SYS_ioctl] = sys_ioctl,
     [SYS_kill] = sys_kill,
@@ -241,6 +244,7 @@ static char *syscall_names[] = {
     [SYS_umount2] = "umount2",
     [SYS_dup3] = "dup3",
     [SYS_setpriority] = "setpriority",
+    [SYS_prlimit64] = "prlimit64",
     [SYS_fcntl] = "fcntl",
     [SYS_ioctl] = "ioctl",
     [SYS_kill] = "kill",

@@ -8,4 +8,6 @@ struct open_path {
 	char path[PATH_MAX];
 };
 
+int inode_stat_to_user(struct vfs_inode *node, uint64 user_st_addr);
+
 #endif

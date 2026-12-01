@@ -49,6 +49,14 @@ struct Process *alloc_process(void)
 		if (p->state == UNUSED) {
 			p->state = USED;
 			p->pid = get_pid();
+			p->limits.nofile = (struct rlimit64){
+			    .rlim_cur = PROCESS_MAX_OPEN_FILES,
+			    .rlim_max = PROCESS_MAX_OPEN_FILES,
+			};
+			p->limits.stack = (struct rlimit64){
+			    .rlim_cur = USER_STACK_MAX_PAGES * PGSIZE,
+			    .rlim_max = USER_STACK_MAX_PAGES * PGSIZE,
+			};
 			release(&p->lock);
 			p->kstack = (uint64) kalloc();
 			p->pagetable = uvmcreate();
@@ -242,18 +250,24 @@ void scheduler(void)
 /**
  * alloc_fd - Allocate a free file descriptor
  * */
+// Caller holds p->lock and has validated that minfd is nonnegative.
+int find_free_fd(struct Process *p, int minfd)
+{
+	for (int i = minfd; i < p->limits.nofile.rlim_cur; i++) {
+		if (p->ofile[i] == 0)
+			return i;
+	}
+	return -EMFILE;
+}
+
 int alloc_fd(struct Process *p, struct file *f)
 {
 	acquire(&p->lock);
-	for (int i = 0; i < PROCESS_MAX_OPEN_FILES; i++) {
-		if (p->ofile[i] == 0) {
-			p->ofile[i] = f;
-			release(&p->lock);
-			return i;
-		}
-	}
+	int fd = find_free_fd(p, 0);
+	if (fd >= 0)
+		p->ofile[fd] = f;
 	release(&p->lock);
-	return -1;
+	return fd;
 }
 
 void freeproc(struct Process *p)
@@ -303,6 +317,10 @@ int fork()
 		return -EAGAIN;
 	}
 
+	acquire(&p->lock);
+	struct proc_limits limits = p->limits;
+	release(&p->lock);
+
 	acquiresleep(&vma_lifecycle_lock);
 	acquire(&np->lock);
 	if (uvmcopy(p->pagetable, np->pagetable) < 0) {
@@ -325,6 +343,7 @@ int fork()
 	*(np->trapframe) = *(p->trapframe);
 	np->trapframe->a0 = 0;
 	np->parent = p;
+	np->limits = limits;
 	np->sighand = p->sighand;
 
 	// Copy open file descriptors
