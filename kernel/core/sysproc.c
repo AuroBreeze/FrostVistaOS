@@ -446,7 +446,86 @@ uint64 sys_rt_sigreturn()
 /* Placeholder until timed signal waiting is implemented. */
 uint64 sys_rt_sigtimedwait()
 {
-	return -ENOSYS;
+	uint64 set_addr;
+	uint64 info_addr;
+	uint64 timeout_addr;
+	uint64 set_size;
+	argaddr(ARG0, &set_addr);
+	argaddr(ARG1, &info_addr);
+	argaddr(ARG2, &timeout_addr);
+	argaddr(ARG3, &set_size);
+
+	uint64 set;
+	if (set_size != sizeof(set))
+		return -EINVAL;
+	if (!set_addr)
+		return -EFAULT;
+	// The pending bitmap carries signal numbers without siginfo metadata.
+	if (info_addr)
+		return -ENOSYS;
+
+	struct Process *p = get_proc();
+	if (copyin(p->pagetable, (char *) &set, set_addr, sizeof(set)) < 0)
+		return -EFAULT;
+	set &= ~(SIGMASK(SIGKILL) | SIGMASK(SIGSTOP));
+
+	uint64 deadline = 0;
+	if (timeout_addr) {
+		struct timespec timeout;
+		if (copyin(p->pagetable, (char *) &timeout, timeout_addr,
+			   sizeof(timeout)) < 0)
+			return -EFAULT;
+		if (!timespec_valid_duration(&timeout))
+			return -EINVAL;
+
+		uint64 now = arch_read_time_us();
+		uint64 fraction_us = (timeout.tv_nsec + 999) / 1000;
+		uint64 seconds = (uint64) timeout.tv_sec;
+		uint64 remaining = ~0ULL - now;
+		deadline = ~0ULL;
+		if (fraction_us <= remaining &&
+		    seconds <= (remaining - fraction_us) / 1000000ULL)
+			deadline = now + (seconds * 1000000ULL) + fraction_us;
+		acquire(&timer_lock);
+	}
+
+	int result;
+	acquire(&p->lock);
+	for (;;) {
+		uint64 pending = p->sighand.sig_pending & set;
+		if (pending) {
+			int sig = 1;
+			while ((pending & 1) == 0) {
+				pending >>= 1;
+				sig++;
+			}
+			p->sighand.sig_pending &= ~SIGMASK(sig);
+			result = sig;
+			break;
+		}
+		if (timeout_addr && arch_read_time_us() >= deadline) {
+			result = -EAGAIN;
+			break;
+		}
+		if (signal_pending(p)) {
+			result = -EINTR;
+			break;
+		}
+
+		if (timeout_addr) {
+			// Recheck pending signals on each timer tick.
+			release(&p->lock);
+			sleep(&timer_chan, &timer_lock);
+			acquire(&p->lock);
+		} else {
+			// signal_send() already wakes sleepers on this channel.
+			sleep(p, &p->lock);
+		}
+	}
+	release(&p->lock);
+	if (timeout_addr)
+		release(&timer_lock);
+	return result;
 }
 
 uint64 sys_rt_sigpending()
