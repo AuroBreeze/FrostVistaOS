@@ -236,7 +236,7 @@ static void run_libctest_group(const char *libc)
 	printf("#### OS COMP TEST GROUP END libctest-%s ####\n", libc);
 }
 
-static void run_image_script(const char *dir, char *script)
+static void run_image_script(const char *dir, char *script, char *shell_command)
 {
 	int pid = fork();
 	TEST_ASSERT(pid >= 0, "runner", "fork for image script failed");
@@ -247,7 +247,12 @@ static void run_image_script(const char *dir, char *script)
 		}
 
 		// The glibc BusyBox loader requires mprotect.
-		char *argv[] = {"/musl/busybox", "sh", script, 0};
+		char *argv[] = {"/musl/busybox", "sh", script, 0, 0, 0};
+		if (shell_command) {
+			argv[2] = "-c";
+			argv[3] = shell_command;
+			argv[4] = script;
+		}
 		char *envp[] = {0};
 		execve(argv[0], argv, envp);
 		printf("exec busybox failed: %s/%s\n", dir, script);
@@ -273,7 +278,7 @@ static void run_basic_script_group(const char *libc)
 	strcpy(dir + strlen(dir), "/basic");
 
 	printf("#### OS COMP TEST GROUP START basic-%s ####\n", libc);
-	run_image_script(dir, "run-all.sh");
+	run_image_script(dir, "run-all.sh", 0);
 	printf("#### OS COMP TEST GROUP END basic-%s ####\n", libc);
 }
 
@@ -285,7 +290,23 @@ static void run_busybox_script_group(const char *libc)
 	strcpy(dir + 1, libc);
 
 	// The script prints its own group markers and runs ./busybox.
-	run_image_script(dir, "busybox_testcode.sh");
+	run_image_script(dir, "busybox_testcode.sh", 0);
+}
+
+static void run_libctest_script_group(const char *libc)
+{
+	TEST_ASSERT(strcmp(libc, "musl") == 0 || strcmp(libc, "glibc") == 0,
+		    "runner", "unsupported libc for libctest script");
+	char dir[sizeof("/glibc")] = "/";
+	strcpy(dir + 1, libc);
+
+	// The image entry contains one command per line. Source its two drivers
+	// and keep the entry's fd separate from the test commands.
+	run_image_script(dir, "libctest_testcode.sh",
+			 "while IFS= read -r l <&3; do\n"
+			 "case \"$l\" in ./run-static.sh|./run-dynamic.sh) l=\". $l\";; esac\n"
+			 "eval \"$l\" 3<&-\n"
+			 "done 3<\"$0\"");
 }
 
 int main(int argc, char **argv)
@@ -308,6 +329,7 @@ int main(int argc, char **argv)
 	// run_lua_group("glibc");
 
 	// run_libctest_group("musl");
+	run_libctest_script_group("musl");
 	TEST_PASS("runner");
 	shutdown();
 }
