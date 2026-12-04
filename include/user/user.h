@@ -149,7 +149,8 @@ int munmap(void *addr, uint64 len);
 int exec(const char *path);
 int execve(const char *path, char *const argv[], char *const envp[]);
 int open(const char *path, int flags);
-int utimensat(int dirfd, const char *path, const struct linux_timespec *times, int flags);
+int utimensat(int dirfd, const char *path, const struct linux_timespec *times,
+	      int flags);
 int chdir(const char *path);
 int mkdir(const char *path, int mode);
 long read(int fd, void *buf, uint64 count);

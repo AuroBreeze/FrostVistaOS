@@ -548,34 +548,34 @@ uint64 sys_getcwd()
 
 uint64 sys_utimensat()
 {
-    char path[PATH_MAX];
+	char path[PATH_MAX];
 	uint64 path_addr;
-    uint64 times_addr;
-    int dirfd, flags;
-    struct linux_timespec times[2];
-    struct linux_timespec *tp = 0;
+	uint64 times_addr;
+	int dirfd, flags;
+	struct linux_timespec times[2];
+	struct linux_timespec *tp = 0;
 	uint64 now;
 	int ret;
 
-    argint(ARG0, &dirfd);
-    argaddr(ARG1, &path_addr);
-    argaddr(ARG2, &times_addr);
-    argint(ARG3, &flags);
+	argint(ARG0, &dirfd);
+	argaddr(ARG1, &path_addr);
+	argaddr(ARG2, &times_addr);
+	argint(ARG3, &flags);
 
-    if (path_addr != 0) {
-        ret = argstr(ARG1, path, PATH_MAX);
-        if (ret < 0)
-            return ret;
-    }
+	if (path_addr != 0) {
+		ret = argstr(ARG1, path, PATH_MAX);
+		if (ret < 0)
+			return ret;
+	}
 
-    if (times_addr != 0) {
-        if (copyin(get_proc()->pagetable, (char *)times,
-                   times_addr, sizeof(times)) < 0)
-            return -EFAULT;
-        tp = times;
-    }
+	if (times_addr != 0) {
+		if (copyin(get_proc()->pagetable, (char *) times, times_addr,
+			   sizeof(times)) < 0)
+			return -EFAULT;
+		tp = times;
+	}
 	now = arch_read_time_us() / 1000000;
-    return (uint64) utimensat(dirfd, path_addr ? path : 0, tp, flags, now);
+	return (uint64) utimensat(dirfd, path_addr ? path : 0, tp, flags, now);
 }
 
 uint64 sys_chdir()
@@ -944,14 +944,14 @@ uint64 sys_mount()
 	// 	return -EOPNOTSUPP;
 	// }
 
-  // return 0;
+	// return 0;
 	LOG_ERROR("sys_mount: not implemented");
 	return -ENOSYS;
 }
 
 uint64 sys_umount2()
 {
-  // return 0;
+	// return 0;
 	LOG_ERROR("sys_umount2: not implemented");
 	return -ENOSYS;
 }
