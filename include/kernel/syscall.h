@@ -29,6 +29,7 @@
 #define SYS_unlinkat 35
 #define SYS_linkat 37
 #define SYS_mkdirat 34
+#define SYS_utimensat 88
 #define SYS_chdir 49
 #define SYS_getdents64 61
 #define SYS_exit 93
@@ -108,6 +109,7 @@ extern uint64 sys_nanosleep();
 extern uint64 sys_sched_yield();
 extern uint64 sys_getcwd();
 extern uint64 sys_chdir();
+extern uint64 sys_utimensat();
 extern uint64 sys_mkdirat();
 extern uint64 sys_unlinkat();
 extern uint64 sys_linkat();
@@ -168,6 +170,7 @@ static uint64 (*syscalls[])() = {
     [SYS_sched_yield] = sys_sched_yield,
     [SYS_getcwd] = sys_getcwd,
     [SYS_chdir] = sys_chdir,
+    [SYS_utimensat] = sys_utimensat,
     [SYS_mkdirat] = sys_mkdirat,
     [SYS_unlinkat] = sys_unlinkat,
     [SYS_linkat] = sys_linkat,
@@ -227,6 +230,7 @@ static char *syscall_names[] = {
     [SYS_sched_yield] = "sched_yield",
     [SYS_getcwd] = "getcwd",
     [SYS_chdir] = "chdir",
+    [SYS_utimensat] = "utimensat",
     [SYS_mkdirat] = "mkdirat",
     [SYS_unlinkat] = "unlinkat",
     [SYS_linkat] = "linkat",

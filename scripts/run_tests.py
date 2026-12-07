@@ -80,6 +80,7 @@ EASYFS_TESTS = [
     "easyfs_dirent",
     "easyfs_path",
     "fstat",
+    "utimensat" ,
     "mmap_exit",
     "mmap_file",
     "vfs_read",
@@ -87,6 +88,7 @@ EASYFS_TESTS = [
 
 EXT4_TESTS = [
     "mmap_overlay",
+    "utimensat" ,
     "backend",
     "runner",
     "tmpfs",

@@ -12,7 +12,7 @@ struct stat {
 	short type;  // Type of file
 	int nlink;   // Number of links to file
 	uint64 size; // Size of file in bytes
-  int mode;
+	int mode;
 };
 
 // Linux RISC-V 64 stat layout returned to libc through fstat/newfstatat.
@@ -37,5 +37,10 @@ struct linux_stat {
 	int64 st_ctime_nsec;
 	uint32 __unused[2];
 };
+
+
+/* POSIX utimensat: special tv_nsec values (outside 0..999999999) */
+#define UTIME_NOW ((1L << 30) - 1L)  // set timestamp to "now"
+#define UTIME_OMIT ((1L << 30) - 2L) // leave timestamp unchanged
 
 #endif
