@@ -1,6 +1,7 @@
 #ifndef FV_KERNEL_DEFS_H
 #define FV_KERNEL_DEFS_H
 
+#include "kernel/time.h"
 #include "kernel/fs.h"
 #include "kernel/types.h"
 
@@ -120,6 +121,8 @@ int filestat(int fd, uint64 user_st_addr);
 void fileclose(struct file *f);
 struct file *filedup(struct file *f);
 struct file *filealloc(void);
+int utimensat(int dirfd, const char *path, struct timespec *times,
+	      int flags, uint64 now);
 
 // vfs.c
 void vfs_init();
