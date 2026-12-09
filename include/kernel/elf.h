@@ -4,11 +4,28 @@
 #include "kernel/types.h"
 // elf.h
 #define ELF_MAGIC 0x464C457F // "\x7FELF" lower case
-#define ELF_PROG_LOAD 1
+#define ELF_PT_LOAD 1
+#define ELF_PT_INTERP 3
 
 #define ELF_PROG_FLAG_EXEC 1
 #define ELF_PROG_FLAG_WRITE 2
 #define ELF_PROG_FLAG_READ 4
+
+// e_type
+#define ET_EXEC 2
+#define ET_DYN 3
+
+// e_ident indices and values. struct elfhdr keeps e_ident[0..3] in magic and
+// e_ident[4..15] in elf[], so subtract ELF_EI_SKIP when indexing elf[].
+#define ELF_EI_CLASS 4
+#define ELF_EI_DATA 5
+#define ELF_EI_SKIP 4
+#define ELF_CLASS64 2
+#define ELF_DATA_LSB 1
+
+// e_machine
+#define EM_RISCV 0xF3
+#define EM_LOONGARCH 0x102
 
 // ELF Header
 struct elfhdr {
