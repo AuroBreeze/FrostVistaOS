@@ -55,6 +55,7 @@ COMMON_TESTS = [
     "gettid",
     "argc",
     "execv",
+    "execve_dyn",
     "io",
     "vfs",
     "final",
@@ -161,6 +162,20 @@ EXPECTED_DIAGNOSTICS = {
     ],
     'easyfs_offset': [
         r'sys_read: read op failed',
+    ],
+    'execve_dyn': [
+        r'exec: interpreter not found: /no-such-interp\.elf',
+        r'exec: interpreter /n2-interp\.elf is not ET_DYN',
+        r'exec: more than one PT_INTERP',
+        r'exec: interpreter /n4-interp\.elf has its own PT_INTERP',
+        r'exec: bad PT_INTERP size 129',
+        r'exec: overlapping PT_LOAD segments',
+        r'exec: wrong e_machine: 39321',
+        r'exec: magic number is not ELF_MAGIC',
+        r'exec: image does not fit below the user stack',
+        r'exec: program header table is not mapped',
+        r'exec: interpreter entry is outside its mapping',
+        r'exec: interpreter bias underflows',
     ],
     'mmap_execve': [
         r'exec: namei failed, path: /missing-exec-target',
