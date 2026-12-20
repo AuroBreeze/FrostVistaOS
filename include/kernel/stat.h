@@ -39,8 +39,5 @@ struct linux_stat {
 };
 
 
-/* POSIX utimensat: special tv_nsec values (outside 0..999999999) */
-#define UTIME_NOW ((1L << 30) - 1L)  // set timestamp to "now"
-#define UTIME_OMIT ((1L << 30) - 2L) // leave timestamp unchanged
 
 #endif

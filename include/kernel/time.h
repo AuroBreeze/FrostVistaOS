@@ -25,4 +25,9 @@ struct tms {
 	uint64 tms_cstime;
 };
 
+
+/* POSIX utimensat: special tv_nsec values (outside 0..999999999) */
+#define UTIME_NOW  ((1L << 30) - 1L)
+#define UTIME_OMIT ((1L << 30) - 2L)
+
 #endif
