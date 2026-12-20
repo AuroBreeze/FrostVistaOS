@@ -23,6 +23,9 @@ endif
 ifneq ($(filter tmpfs,$(FS_LIST)),)
 KERNEL_C += $(wildcard kernel/fs/tmpfs/*.c)
 endif
+ifneq ($(filter procfs,$(FS_LIST)),)
+  KERNEL_C += $(wildcard kernel/fs/procfs/*.c)
+endif
 ifneq ($(filter devtmpfs,$(FS_LIST)),)
 KERNEL_C += $(wildcard kernel/fs/devtmpfs/*.c)
 endif

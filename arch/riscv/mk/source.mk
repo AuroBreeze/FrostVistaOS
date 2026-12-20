@@ -33,6 +33,9 @@ endif
 ifneq ($(filter tmpfs,$(FS_LIST)),)
   KERNEL_C += $(wildcard kernel/fs/tmpfs/*.c)
 endif
+ifneq ($(filter procfs,$(FS_LIST)),)
+  KERNEL_C += $(wildcard kernel/fs/procfs/*.c)
+endif
 
 # Get all architecture specific C/S files
 ARCH_C := $(wildcard arch/$(ARCH)/*/*.c)
