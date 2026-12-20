@@ -87,11 +87,13 @@ EASYFS_TESTS = [
     "mmap_exit",
     "mmap_file",
     "vfs_read",
+    "procfs",
 ]
 
 EXT4_TESTS = [
     "mmap_overlay",
     "utimensat" ,
+    "procfs" ,
     "backend",
     "runner",
     "tmpfs",

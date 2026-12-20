@@ -131,6 +131,11 @@ void first_ret()
 	// tmpfs_test();
 #endif
 
+#ifdef CONFIG_FS_PROCFS
+    extern struct vfs_inode *procfs_root(void);
+    vfs_mount_fs("/proc", procfs_root());
+#endif
+
 #ifdef CONFIG_FS_EXT4
 	// extern void mix_test(void);
 	// mix_test();
