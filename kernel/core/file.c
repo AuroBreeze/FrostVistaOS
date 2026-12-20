@@ -213,6 +213,18 @@ int utimensat(int dirfd, const char *path, struct timespec *times,
 		LOG_WARN("utimensat: flags=%d is not supported", flags);
 		return -EINVAL;
 	}
+    if (times != 0) {
+        for (int i = 0; i < 2; i++) {
+            int64 ns = times[i].tv_nsec;
+
+            if (ns == UTIME_NOW || ns == UTIME_OMIT)
+                continue;
+
+            if (!timespec_valid_duration(&times[i]))
+                return -EINVAL;
+        }
+    }
+
 	if (path == 0) {
 		struct Process *p = get_proc();
 
@@ -242,17 +254,6 @@ int utimensat(int dirfd, const char *path, struct timespec *times,
 		node->mtime = now;
 		node->mtime_nsec = 0;
 	} else {
-		for (int i = 0; i < 2; i++) {
-			int64 ns = times[i].tv_nsec;
-
-			if (ns == UTIME_NOW || ns == UTIME_OMIT)
-				continue;
-
-			if (!timespec_valid_duration(&times[i])) {
-				vfs_iput(node);
-				return -EINVAL;
-			}
-		}
 		for (int i = 0; i < 2; i++) {
 			int64 ns = times[i].tv_nsec;
 			int64 sec, nsec;

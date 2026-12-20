@@ -176,6 +176,32 @@ static void test_futimens(void)
     close(fd);
 }
 
+static void test_invalid_times_keeps_fd(void)
+{
+    TEST_START("utimensat_invalid_times_fd");
+
+    int fd = open("/ut_a", O_RDONLY);
+    CHECK(fd >= 0);
+
+    struct linux_timespec bad[2];
+    bad[0].tv_sec = 0;
+    bad[0].tv_nsec = 1000000000;   /* invalid: must be < 1e9 */
+    bad[1].tv_sec = 0;
+    bad[1].tv_nsec = 0;
+
+    CHECK(utimensat(fd, 0, bad, 0) == -EINVAL);
+
+    /* the fd must still be usable after the failed call */
+    struct linux_stat_user st = {0};
+    CHECK(fstat_syscall(fd, &st) == 0);
+    close(fd);
+
+    /* and reopening works */
+    fd = open("/ut_a", O_RDONLY);
+    CHECK(fd >= 0);
+    close(fd);
+}
+
 int main(int argc, char **argv)
 {
     TEST_START(TEST_NAME);
@@ -185,6 +211,7 @@ int main(int argc, char **argv)
     test_omit();
     test_dirfd();
     test_futimens();
+    test_invalid_times_keeps_fd();
 
     TEST_PASS(TEST_NAME);
     shutdown();
