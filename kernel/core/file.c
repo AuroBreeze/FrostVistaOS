@@ -248,6 +248,8 @@ int utimensat(int dirfd, const char *path, struct timespec *times,
 		if (node == 0)
 			return -ENOENT;
 	}
+    // FIXME: timestamps live only in the icache vfs_inode, not persisted on disk
+    vfs_ilock(node);
 	if (times == 0) {
 		node->atime = now;
 		node->atime_nsec = 0;
@@ -277,6 +279,7 @@ int utimensat(int dirfd, const char *path, struct timespec *times,
 			}
 		}
 	}
+    vfs_iunlock(node);
 
 	if (!borrowed)
 		vfs_iput(node);
