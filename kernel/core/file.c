@@ -361,10 +361,12 @@ int filestat(int fd, uint64 user_st_addr)
 	lst.st_blksize = 4096;
 	lst.st_blocks = (st.size + 511) / 512;
 	lst.st_mode = st.mode;
+	vfs_ilock(f->node);
 	lst.st_atime_sec = f->node->atime;
 	lst.st_atime_nsec = f->node->atime_nsec;
 	lst.st_mtime_sec = f->node->mtime;
 	lst.st_mtime_nsec = f->node->mtime_nsec;
+	vfs_iunlock(f->node);
 
 	if (copyout(p->pagetable, (char *) user_st_addr, (uint64) &lst,
 		    sizeof(lst)) < 0)
