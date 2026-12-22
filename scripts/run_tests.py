@@ -179,6 +179,9 @@ EXPECTED_DIAGNOSTICS = {
         r'exec: interpreter entry is outside its mapping',
         r'exec: interpreter bias underflows',
     ],
+    'prlimit64': [
+        r'exec: stack rlimit is zero',
+    ],
     'mmap_execve': [
         r'exec: namei failed, path: /missing-exec-target',
     ],
