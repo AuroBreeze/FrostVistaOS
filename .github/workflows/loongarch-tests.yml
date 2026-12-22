@@ -92,7 +92,7 @@ jobs:
           python3 scripts/run_tests.py \
             --arch loongarch \
             --rootfs easyfs \
-            --fs-list "easyfs tmpfs devtmpfs" \
+            --fs-list "easyfs tmpfs devtmpfs procfs" \
             -T 30 \
             --log-dir logs
 

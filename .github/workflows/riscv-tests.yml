@@ -67,7 +67,7 @@ jobs:
           python3 scripts/run_tests.py \
             --arch riscv \
             --rootfs easyfs \
-            --fs-list "easyfs devtmpfs tmpfs" \
+            --fs-list "easyfs devtmpfs tmpfs procfs" \
             -T 30 \
             --log-dir logs
 
