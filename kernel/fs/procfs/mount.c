@@ -17,7 +17,6 @@ struct vfs_inode proc_root = {0};
 
 static int procfs_inited = 0;
 static int procfs_root_mounted = 0;
-static int procfs_mounted = 0;
 
 static struct procfs_dir_entry version_entry = {0};
 static struct procfs_inode     version_inode = {0};
@@ -92,15 +91,6 @@ static void procfs_init(void)
     uptime_inode.kind = PROCFS_KIND_UPTIME;
     uptime_inode.size = 64;
     procfs_inited = 1;
-}
-
-struct procfs_dir_entry *procfs_get_root_dir_entry()
-{
-	if (!procfs_root_mounted) {
-		return 0;
-	}
-
-	return &proc_root_dir;
 }
 
 struct vfs_inode *procfs_root()

@@ -38,7 +38,6 @@ struct procfs_dir_entry {
 };
 
 // mount.c
-struct procfs_dir_entry *procfs_get_root_dir_entry();
 struct super_block *procfs_get_root_sb();
 struct vfs_inode *procfs_root();
 
