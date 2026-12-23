@@ -172,61 +172,56 @@ int procfs_vfs_read(struct file *f, uint8 *buffer, uint32 size)
  * */
 int procfs_vfs_readdir(struct file *f, struct vfs_dirent *dirent)
 {
-	if (f == 0 || f->node == 0 || dirent == 0) {
-		LOG_DEBUG("procfs_vfs_readdir: bad args f=%p node=%p dirent=%p",
-			  (void *) f, f ? (void *) f->node : 0,
-			  (void *) dirent);
+	if (f == 0 || f->node == 0 || dirent == 0)
 		return -1;
-	}
 
 	if (f->type != FILE_VFS_NODE || f->node == 0 ||
-	    f->node->type != VFS_DIR) {
-		LOG_DEBUG("procfs_vfs_readdir: not a dir ftype=%d node_type=%d",
-			  f->type, f->node ? f->node->type : -1);
+	    f->node->type != VFS_DIR)
 		return -1;
-	}
 
-	uint64 off = f->offset;
 	struct vfs_inode *dp = f->node;
-
-	if (dp->private_data == 0) {
-		LOG_DEBUG("procfs_vfs_readdir: private_data is NULL");
+	if (dp->private_data == 0)
 		return -1;
-	}
 
-	struct procfs_dir_entry *de =
+	struct procfs_dir_entry *head =
 	    ((struct procfs_inode *) dp->private_data)->dir;
-	struct vfs_inode *inode;
+	uint64 idx = f->offset;
 
 	acquiresleep(&dp->lock);
-	int size = 0;
-	de = de->child;
 
-	if (de == 0) {
-		releasesleep(&dp->lock);
-		LOG_DEBUG("procfs_vfs_readdir: de is NULL");
-		return 0;
-	}
-
-	while (de != 0 && size < off) {
-		de = de->next;
-		size += sizeof(struct procfs_dir_entry);
-	}
-
-	for (; de != 0; de = de->next) {
-		dirent->ino = de->inode->ino;
-		dirent->type = de->inode->type;
-
-		strcpy(dirent->name, de->name);
-		dirent->name[DIRSIZ] = '\0';
-
-		f->offset += sizeof(struct procfs_dir_entry);
+	/* 0 -> ".", 1 -> "..", then the children in list order. */
+	if (idx < 2) {
+		dirent->ino = dp->ino;
+		dirent->type = dp->type;
+		if (idx == 0) {
+			dirent->name[0] = '.';
+			dirent->name[1] = '\0';
+		} else {
+			dirent->name[0] = '.';
+			dirent->name[1] = '.';
+			dirent->name[2] = '\0';
+		}
+		f->offset = idx + 1;
 		releasesleep(&dp->lock);
 		return 1;
 	}
 
+	struct procfs_dir_entry *de = head->child;
+	for (uint64 n = 2; de != 0 && n < idx; n++)
+		de = de->next;
+
+	if (de == 0) {
+		releasesleep(&dp->lock);
+		return 0;
+	}
+
+	dirent->ino = de->inode->ino;
+	dirent->type = de->inode->type;
+	strncpy(dirent->name, de->name, DIRSIZ);
+	dirent->name[DIRSIZ] = '\0';
+	f->offset = idx + 1;
 	releasesleep(&dp->lock);
-	return 0;
+	return 1;
 }
 
 /**
@@ -333,7 +328,7 @@ struct vfs_inode *procfs_fill_vfs_inode(uint32 ino, struct procfs_inode *inode,
 	vip->ops = &procfs_inode_ops;
 	vip->default_f_ops = &procfs_file_ops;
 	vip->private_data = inode;
-	vip->pd_owned = 0; /* procfs_inode is owned by the dirent chain */
+	vip->pd_owned = 0; /* procfs_inode is a static object owned by procfs */
 	vip->sb = procfs_get_root_sb();
 	if (vip->sb == 0) {
 		put_inode(vip, 0);
