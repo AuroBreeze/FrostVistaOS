@@ -49,11 +49,11 @@ struct Process *alloc_process(void)
 		if (p->state == UNUSED) {
 			p->state = USED;
 			p->pid = get_pid();
-			p->limits.nofile = (struct rlimit64){
+			p->limits.nofile = (struct rlimit64) {
 			    .rlim_cur = PROCESS_MAX_OPEN_FILES,
 			    .rlim_max = PROCESS_MAX_OPEN_FILES,
 			};
-			p->limits.stack = (struct rlimit64){
+			p->limits.stack = (struct rlimit64) {
 			    .rlim_cur = USER_STACK_MAX_PAGES * PGSIZE,
 			    .rlim_max = USER_STACK_MAX_PAGES * PGSIZE,
 			};
@@ -132,8 +132,10 @@ void first_ret()
 #endif
 
 #ifdef CONFIG_FS_PROCFS
-    extern struct vfs_inode *procfs_root(void);
-    vfs_mount_fs("/proc", procfs_root());
+	extern void procfs_init(void);
+	extern struct vfs_inode *procfs_root(void);
+	procfs_init();
+	vfs_mount_fs("/proc", procfs_root());
 #endif
 
 #ifdef CONFIG_FS_EXT4
