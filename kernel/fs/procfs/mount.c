@@ -63,9 +63,6 @@ static void procfs_init(void)
 	sb.private_data = &proc_root_dir;
 	sb.ops = procfs_get_vfs_superblock_ops();
 
-	// procfs_init fully prepares the static root/superblock; with the
-	// vfs_root = procfs_root() integration, procfs_mount_root() is no longer
-	// called, so mark the root as mounted here.
 	procfs_root_mounted = 1;
 
 
@@ -95,32 +92,6 @@ static void procfs_init(void)
     uptime_inode.kind = PROCFS_KIND_UPTIME;
     uptime_inode.size = 64;
     procfs_inited = 1;
-}
-
-int procfs_mount_root()
-{
-	if (!procfs_inited) {
-		procfs_init();
-	}
-	if (procfs_root_mounted) {
-		LOG_WARN("procfs already mounted");
-		return -1;
-	}
-
-	procfs_root_mounted = 1;
-
-	// FIXME: An unconditional replacement occurs within `vfs_init`, leading
-	// to an icache inode leak. Since the implementation and testing of
-	// `procfs` are still ongoing—and the plan is to formally integrate with
-	// the VFS and discontinue the use of the `early_root` node—the eventual
-	// approach should be to remove `early_root` and establish `procfs` as
-	// the initial `vfs_root`.
-	// However, it is important to note that the `vfs_root` will still need
-	// to be replaced later when the disk based filesystem is mounted care
-	// must be taken during this process to avoid icache inode leaks.
-	vfs_root = procfs_fill_vfs_inode(PROCFS_ROOT_INO, &proc_root_inode, VFS_DIR);
-
-	return 0;
 }
 
 struct procfs_dir_entry *procfs_get_root_dir_entry()
