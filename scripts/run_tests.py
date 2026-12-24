@@ -134,6 +134,10 @@ LOG_WARN_RE = re.compile(r'\[\s*WARN\s*\]')
 DIAG_RE = re.compile(r'\[\s*(ERROR|WARN)\s*\]')
 
 EXPECTED_DIAGNOSTICS = {
+    'procfs': [
+        r'sys_write: file \d+ not writable',
+        r'sys_write: file \d+ has no write op',
+    ],
     # Negative syscall tests intentionally pass bad user pointers/fds.  These
     # logs are expected only for the named test; any new WARN/ERROR still fails.
     'sys_write': [
@@ -824,7 +828,7 @@ def main():
 
     boot = args.boot or ('bare' if arch == 'loongarch' else 'opensbi')
     fs_list = args.fs_list or ' '.join(
-        dict.fromkeys((rootfs, 'tmpfs', 'devtmpfs')))
+        dict.fromkeys((rootfs, 'tmpfs', 'devtmpfs', 'procfs')))
     vflag = args.verbose
     log_level = args.log_level
 

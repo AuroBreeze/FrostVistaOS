@@ -36,20 +36,28 @@ static int procfs_uptime_text(char *buf, int cap)
 	return n;
 }
 
+/* Snapshot the uptime text on the first read so that a multi-read
+ * session sees one consistent string even if the clock advances. */
+static char procfs_uptime_snapshot[PROCFS_UPTIME_MAX];
+static int procfs_uptime_len;
+
 static int procfs_uptime_read(struct file *f, uint8 *buffer, uint32 size)
 {
-	char tmp[PROCFS_UPTIME_MAX];
-	int len = procfs_uptime_text(tmp, (int) sizeof(tmp));
 	uint64 off = f->offset;
 
-	if (off >= (uint64) len)
+	if (off == 0)
+		procfs_uptime_len =
+		    procfs_uptime_text(procfs_uptime_snapshot,
+				       (int) sizeof(procfs_uptime_snapshot));
+
+	if (off >= (uint64) procfs_uptime_len)
 		return 0;
 
-	uint64 n = (uint64) len - off;
+	uint64 n = (uint64) procfs_uptime_len - off;
 	if (n > size)
 		n = size;
 
-	memmove(buffer, tmp + off, n);
+	memmove(buffer, procfs_uptime_snapshot + off, n);
 	return (int) n;
 }
 

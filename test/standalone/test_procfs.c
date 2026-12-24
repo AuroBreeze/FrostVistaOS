@@ -93,6 +93,26 @@ static void test_uptime(void)
 	CHECK(has_space);
 }
 
+static void test_readonly(void)
+{
+	TEST_START("procfs_readonly");
+
+	int fd = open("/proc/version", O_RDONLY);
+	CHECK(fd >= 0);
+	CHECK(write(fd, "x", 1) == -EBADF);
+	close(fd);
+
+	fd = open("/proc/version", O_RDWR);
+	CHECK(fd >= 0);
+	CHECK(write(fd, "x", 1) == -EINVAL);
+	close(fd);
+
+	CHECK(open("/proc/notexist", O_CREAT | O_RDWR) == -EIO);
+	CHECK(open("/proc/version", O_WRONLY | O_TRUNC) == -EOPNOTSUPP);
+	CHECK(mkdir("/proc/newdir", 0) == -EOPNOTSUPP);
+	CHECK(unlinkat(AT_FDCWD, "/proc/version", 0) == -EOPNOTSUPP);
+}
+
 int main(int argc, char **argv)
 {
 	TEST_START(TEST_NAME);
@@ -101,6 +121,7 @@ int main(int argc, char **argv)
 	test_version();
 	test_readdir();
 	test_uptime();
+	test_readonly();
 
 	TEST_PASS(TEST_NAME);
 	shutdown();
